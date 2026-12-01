@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Личные финансы</title>
+<!-- Скрипт Telegram Mini Apps. Без него (обычный браузер) приложение работает на localStorage -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d1322;--surface:#151c30;--surface2:#1c2540;--line:#27324f;
+  --text:#e8ecf7;--muted:#8d99b8;--accent:#2F6BFF;--accent-soft:rgba(47,107,255,.16);
+  --ok:#3ecf8e;--hol:#ff9f4a;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f2f5fb;--surface:#ffffff;--surface2:#eaf0fc;--line:#d9e0ef;
+  --text:#18203a;--muted:#5d6a8a;--accent-soft:rgba(47,107,255,.10);
+  --ok:#14915c;--hol:#c9650e;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 12px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 12px;font-weight:600;color:var(--muted)}
+button,input{font:inherit;color:inherit}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--line);min-height:38px;padding:6px 12px;font-size:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],input[type=date],input[type=month]{
+  width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px}
+.grid{display:grid;gap:14px;grid-template-columns:1fr 1fr;
+  grid-template-areas:"save pay" "exp cal" "hist hist" "hol hol"}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.a-pay{grid-area:pay;border-color:var(--accent)}.a-save{grid-area:save}.a-exp{grid-area:exp}
+.a-cal{grid-area:cal}.a-hist{grid-area:hist}.a-hol{grid-area:hol}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"pay" "save" "exp" "cal" "hist" "hol"}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:0}
+.pay{display:flex;justify-content:space-between;align-items:flex-start;gap:4px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.pay>div:first-child{min-width:0;flex:1 1 180px}
+.pay .sum{font-size:24px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.pay small,.muted{color:var(--muted);font-size:13px}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding-top:14px}
+.total b{font-size:28px;color:var(--accent)}
+.switch{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;cursor:pointer;min-height:36px}
+.switch input{width:20px;height:20px;accent-color:var(--accent)}
+.bar{height:14px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .5s}
+.big{font-size:26px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal div{padding:8px 0;border-radius:8px;font-size:14px}
+.cal .h{color:var(--muted);font-size:12px;padding:2px 0}
+.cal .w{background:var(--accent-soft);cursor:pointer}
+.cal .we{color:var(--muted);cursor:pointer}
+.cal .ho{background:rgba(255,159,74,.18);color:var(--hol);font-weight:600;cursor:pointer}
+.cal .td{outline:2px solid var(--accent)}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500;font-size:13px}
+.pos{color:var(--ok)}.neg{color:#ff6b6b}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{background:var(--surface2);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 12px;font-size:13px;display:flex;gap:4px;align-items:center}
+.chip button{background:none;border:0;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;min-width:30px;min-height:30px}
+.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:20px;min-width:36px;min-height:36px}
+#stat{font-size:12px}
+/* Телефон: строки таблицы превращаются в карточки, чтобы ничего не вылезало за край */
+@media(max-width:600px){
+  .wrap{padding:12px 10px 32px}
+  .card{padding:14px}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr{position:relative;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+  td{display:flex;justify-content:space-between;gap:10px;border:0;padding:3px 0;text-align:right}
+  td[data-l]::before{content:attr(data-l);color:var(--muted);text-align:left}
+  td:first-child{font-weight:600;padding-right:40px;text-transform:capitalize}
+  td.del{position:absolute;top:2px;right:2px;width:auto;padding:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Личные финансы</h1><div class="muted" id="stat">Загрузка…</div></div>
+  <button class="btn ghost" id="theme" type="button">Светлая тема</button>
+</header>
+
+<div class="grid">
+  <!-- Главный блок: ожидаемые выплаты -->
+  <section class="card a-pay">
+    <h2>Выплаты в этом месяце</h2>
+    <div class="pay"><div><b>5-го числа</b><br><small id="p5info"></small></div><div class="sum" id="p5sum"></div></div>
+    <div class="pay"><div><b>20-го числа</b><br><small id="p20info"></small></div><div class="sum" id="p20sum"></div></div>
+    <div class="total"><span>Итого за месяц</span><b id="ptotal"></b></div>
+    <label class="switch"><input type="checkbox" id="paid"> Праздничные дни оплачиваются</label>
+  </section>
+
+  <!-- Накопления -->
+  <section class="card a-save">
+    <h2>Накопления</h2>
+    <div class="big" id="savedBig"></div>
+    <div class="bar"><i id="bar" style="width:0"></i></div>
+    <div class="muted" id="barText"></div>
+    <label class="f" for="goalFor">На что коплю</label>
+    <input type="text" id="goalFor" placeholder="Например: на определённую вещь">
+    <label class="f" for="savedIn">Текущая сумма накоплений, ₽</label>
+    <div class="row"><input type="number" inputmode="decimal" id="savedIn" min="0" step="100"><button class="btn" id="savedBtn" type="button">Обновить</button></div>
+  </section>
+
+  <!-- Расходы за месяц -->
+  <section class="card a-exp">
+    <h2>Расходы за месяц</h2>
+    <label class="f" for="expMonth">Месяц</label>
+    <input type="month" id="expMonth">
+    <label class="f" for="expIn">Расходы за месяц, ₽</label>
+    <div class="row"><input type="number" inputmode="decimal" id="expIn" min="0" step="100"><button class="btn" id="expBtn" type="button">Сохранить месяц</button></div>
+    <p class="muted" id="expInfo"></p>
+  </section>
+
+  <!-- Мини-календарь -->
+  <section class="card a-cal">
+    <h2 id="calTitle"></h2>
+    <div class="cal" id="cal"></div>
+    <div class="legend"><span>Рабочий день</span><span style="color:var(--hol)">Праздник</span><span>Выходной</span><span>Нажмите на день, чтобы добавить или убрать праздник</span></div>
+    <p class="muted" id="calInfo"></p>
+  </section>
+
+  <!-- История -->
+  <section class="card a-hist">
+    <h2>История по месяцам</h2>
+    <table>
+      <thead><tr><th>Месяц</th><th>Доход</th><th>Расходы</th><th>Сбережения</th><th>Накопленный итог</th><th></th></tr></thead>
+      <tbody id="hist"></tbody></table>
+    <p class="muted" id="histEmpty">Пока пусто: введите расходы за месяц и нажмите «Сохранить месяц».</p>
+  </section>
+
+  <!-- Праздники -->
+  <section class="card a-hol">
+    <h2>Праздничные дни</h2>
+    <div class="row"><input type="date" id="holIn"><button class="btn" id="holBtn" type="button">Добавить</button></div>
+    <div class="chips" id="chips"></div>
+  </section>
+</div>
+</div>
+
+<script>
+/* ============ НАСТРОЙКИ — меняйте здесь ============ */
+const SALARY = 85000;   // оклад, ₽/мес
+const K = 0.87;         // коэффициент «на руки» (минус 13% НДФЛ)
+const GOAL = 1000000;   // целевая сумма накоплений, ₽
+// Праздничные дни РФ (ГГГГ-ММ-ДД). Стартовый список; дальше правится в интерфейсе.
+// Сверьте с производственным календарём на нужный год.
+const DEFAULT_HOLIDAYS = [
+ "2026-01-01","2026-01-02","2026-01-05","2026-01-06","2026-01-07","2026-01-08","2026-01-09",
+ "2026-02-23","2026-03-09","2026-05-01","2026-05-11","2026-06-12","2026-11-04","2026-12-31",
+ "2027-01-01","2027-01-04","2027-01-05","2027-01-06","2027-01-07","2027-01-08",
+ "2027-02-23","2027-03-08","2027-05-03","2027-05-10","2027-06-14","2027-11-04"
+];
+/* ================================================== */
+
+const NET = SALARY * K;
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const keyOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+const dim = (y, m) => new Date(y, m + 1, 0).getDate();
+const rub = n => n.toLocaleString("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " ₽";
+const rub0 = n => Math.round(n).toLocaleString("ru-RU") + " ₽";
+const fmtDay = (y, m, d) => new Date(y, m, d).toLocaleDateString("ru-RU", {day: "numeric", month: "long"});
+const monthName = (y, m) => new Date(y, m, 1).toLocaleDateString("ru-RU", {month: "long", year: "numeric"});
+
+/* ============ Хранилище: Telegram CloudStorage / localStorage ============ */
+const tg = window.Telegram && window.Telegram.WebApp;
+try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}   // сообщаем Telegram, что приложение готово
+
+// CloudStorage доступен только внутри Telegram и с Bot API 6.9+
+const useCloud = !!(tg && tg.initData && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9"));
+const LS = "finDash.v1";          // ключ localStorage (запасной вариант)
+const KEY_META = "fd_meta";       // ключ с количеством частей
+const KEY_PART = "fd_";           // части данных: fd_0, fd_1, ...
+const MAX_BYTES = 3800;           // размер одной части (лимит Telegram — 4096), считаем в байтах UTF-8
+
+const cs = {
+  get: keys => new Promise((ok, no) => tg.CloudStorage.getItems(keys, (e, v) => e ? no(e) : ok(v || {}))),
+  set: (k, v) => new Promise((ok, no) => tg.CloudStorage.setItem(k, v, e => e ? no(e) : ok())),
+  del: keys => new Promise((ok, no) => tg.CloudStorage.removeItems(keys, e => e ? no(e) : ok()))
+};
+
+// Режем строку на части не длиннее MAX_BYTES байт (кириллица = 2 байта на символ)
+function split(str) {
+  const parts = []; let cur = "", bytes = 0;
+  for (const ch of str) {
+    const c = ch.codePointAt(0), b = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    if (bytes + b > MAX_BYTES) { parts.push(cur); cur = ""; bytes = 0; }
+    cur += ch; bytes += b;
+  }
+  parts.push(cur);
+  return parts;
+}
+
+let storedParts = 0;   // сколько частей сейчас лежит в облаке (чтобы удалять лишние)
+async function cloudLoad() {
+  const m = (await cs.get([KEY_META]))[KEY_META];
+  if (!m) return null;
+  const n = parseInt(m, 10);
+  storedParts = n;
+  const keys = Array.from({length: n}, (_, i) => KEY_PART + i);
+  const got = await cs.get(keys);
+  if (keys.some(k => typeof got[k] !== "string")) return null;   // часть потеряна — не рискуем
+  return JSON.parse(keys.map(k => got[k]).join(""));
+}
+async function cloudSave(json) {
+  const parts = split(json);
+  for (let i = 0; i < parts.length; i++) await cs.set(KEY_PART + i, parts[i]);
+  await cs.set(KEY_META, String(parts.length));                  // метаданные пишем последними
+  if (storedParts > parts.length) {
+    await cs.del(Array.from({length: storedParts - parts.length}, (_, i) => KEY_PART + (parts.length + i)));
+  }
+  storedParts = parts.length;
+}
+
+// Сохранение с задержкой и очередью (записи идут строго по одной)
+let st = {theme: "dark", paid: true, holidays: DEFAULT_HOLIDAYS.slice(), saved: 0, goalFor: "", exp: {}};
+let timer = null, queue = Promise.resolve();
+function setStat(t) { $("stat").textContent = t; }
+function flush() {
+  clearTimeout(timer); timer = null;
+  const json = JSON.stringify(st);
+  queue = queue.then(async () => {
+    try {
+      if (useCloud) await cloudSave(json); else localStorage.setItem(LS, json);
+      setStat(useCloud ? "Сохранено в Telegram" : "Сохранено в браузере");
+    } catch (e) { setStat("Не удалось сохранить"); }
+  });
+}
+function save() { clearTimeout(timer); timer = setTimeout(flush, 400); }
+document.addEventListener("visibilitychange", () => { if (document.hidden && timer) flush(); });
+if (tg && tg.onEvent) tg.onEvent("viewportChanged", () => { if (timer) flush(); });
+
+/* ============ Расчёт рабочих дней и выплат ============ */
+// День рабочий: Пн–Пт, и (не праздник ИЛИ праздники оплачиваются)
+function isWork(y, m, d) {
+  const dow = new Date(y, m, d).getDay();
+  if (dow === 0 || dow === 6) return false;
+  return !st.holidays.includes(keyOf(y, m, d)) || st.paid;
+}
+function workDays(y, m, d1, d2) { let c = 0; for (let d = d1; d <= d2; d++) if (isWork(y, m, d)) c++; return c; }
+function calc(y, m, d1, d2) {
+  const total = workDays(y, m, 1, dim(y, m)), wd = workDays(y, m, d1, d2);
+  const rate = NET / total;
+  return {sum: rate * wd, wd, total, rate, y, m, d1, d2};
+}
+// 5-го: с 15-го по последнее число предыдущего месяца
+function pay5(y, m) { const py = m ? y : y - 1, pm = m ? m - 1 : 11; return calc(py, pm, 15, dim(py, pm)); }
+// 20-го: с 1-го по 15-е текущего месяца
+const pay20 = (y, m) => calc(y, m, 1, 15);
+const income = (y, m) => pay5(y, m).sum + pay20(y, m).sum;
+
+/* ============ Отрисовка ============ */
+const now = new Date(), Y = now.getFullYear(), M = now.getMonth();
+
+function renderPay() {
+  const a = pay5(Y, M), b = pay20(Y, M);
+  const info = p => `за ${fmtDay(p.y, p.m, p.d1)} – ${fmtDay(p.y, p.m, p.d2)}: ${p.wd} раб. дн. из ${p.total}, ставка ${rub0(p.rate)}/день`;
+  $("p5sum").textContent = rub(a.sum); $("p5info").textContent = info(a);
+  $("p20sum").textContent = rub(b.sum); $("p20info").textContent = info(b);
+  $("ptotal").textContent = rub(a.sum + b.sum);
+}
+function renderSave() {
+  const pct = Math.min(100, st.saved / GOAL * 100);
+  $("savedBig").textContent = rub0(st.saved);
+  $("bar").style.width = pct + "%";
+  $("barText").textContent = `${pct.toFixed(1).replace(".", ",")}% от цели ${rub0(GOAL)}`;
+}
+function renderCal() {
+  $("calTitle").textContent = monthName(Y, M);
+  const first = (new Date(Y, M, 1).getDay() + 6) % 7;
+  let h = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(n => `<div class="h">${n}</div>`).join("");
+  h += "<div></div>".repeat(first);
+  for (let d = 1; d <= dim(Y, M); d++) {
+    const dow = new Date(Y, M, d).getDay(), hol = st.holidays.includes(keyOf(Y, M, d));
+    const cls = hol ? "ho" : (dow === 0 || dow === 6 ? "we" : "w");
+    h += `<div class="${cls}${d === now.getDate() ? " td" : ""}" data-k="${keyOf(Y, M, d)}">${d}</div>`;
+  }
+  $("cal").innerHTML = h;
+  $("calInfo").textContent = `Рабочих дней в месяце: ${workDays(Y, M, 1, dim(Y, M))}`;
+}
+function renderHol() {
+  $("chips").innerHTML = st.holidays.slice().sort().map(k =>
+    `<span class="chip">${k.split("-").reverse().join(".")}<button type="button" data-k="${k}" aria-label="Удалить ${k}">×</button></span>`).join("");
+}
+function renderHist() {
+  const keys = Object.keys(st.exp).sort();
+  let acc = 0;
+  $("histEmpty").style.display = keys.length ? "none" : "";
+  $("hist").innerHTML = keys.map(k => {
+    const [y, m] = k.split("-").map(Number), inc = income(y, m - 1), sv = inc - st.exp[k];
+    acc += sv;
+    return `<tr><td>${monthName(y, m - 1)}</td><td data-l="Доход">${rub0(inc)}</td><td data-l="Расходы">${rub0(st.exp[k])}</td>
+      <td data-l="Сбережения" class="${sv >= 0 ? "pos" : "neg"}">${rub0(sv)}</td><td data-l="Накопленный итог">${rub0(acc)}</td>
+      <td class="del"><button class="x" type="button" data-k="${k}" aria-label="Удалить месяц">×</button></td></tr>`;
+  }).join("");
+}
+function renderExpInfo() {
+  const v = $("expMonth").value; if (!v) return;
+  const [y, m] = v.split("-").map(Number), inc = income(y, m - 1), e = parseFloat($("expIn").value);
+  $("expInfo").textContent = `Доход за месяц: ${rub0(inc)}` + (isNaN(e) ? "" : `, сбережения: ${rub0(inc - e)}`);
+}
+function renderAll() { renderPay(); renderSave(); renderCal(); renderHol(); renderHist(); renderExpInfo(); }
+
+function applyTheme() {
+  document.documentElement.dataset.theme = st.theme;
+  $("theme").textContent = st.theme === "dark" ? "Светлая тема" : "Тёмная тема";
+  try { // цвет шапки Telegram под тему приложения
+    const c = st.theme === "dark" ? "#0d1322" : "#f2f5fb";
+    if (tg) { tg.setHeaderColor(c); tg.setBackgroundColor(c); }
+  } catch (e) {}
+}
+
+/* ============ Запуск: сначала загружаем данные, потом подключаем интерфейс ============ */
+function toggleHoliday(k, forceAdd) {
+  const i = st.holidays.indexOf(k);
+  if (i >= 0 && !forceAdd) st.holidays.splice(i, 1); else if (i < 0) st.holidays.push(k);
+  save(); renderAll();
+}
+const loadExp = () => { const v = st.exp[$("expMonth").value]; $("expIn").value = v === undefined ? "" : v; renderExpInfo(); };
+
+function boot() {
+  applyTheme();
+  $("theme").onclick = () => { st.theme = st.theme === "dark" ? "light" : "dark"; save(); applyTheme(); };
+  $("paid").checked = st.paid;
+  $("paid").onchange = e => { st.paid = e.target.checked; save(); renderAll(); };
+  $("goalFor").value = st.goalFor;
+  $("goalFor").oninput = e => { st.goalFor = e.target.value; save(); };
+  $("savedIn").value = st.saved || "";
+  $("savedBtn").onclick = () => { const v = parseFloat($("savedIn").value); if (!isNaN(v) && v >= 0) { st.saved = v; save(); renderSave(); } };
+
+  $("expMonth").value = `${Y}-${pad(M + 1)}`;
+  $("expMonth").onchange = loadExp;
+  $("expIn").oninput = renderExpInfo;
+  $("expBtn").onclick = () => {
+    const e = parseFloat($("expIn").value);
+    if (!$("expMonth").value || isNaN(e) || e < 0) return;
+    st.exp[$("expMonth").value] = e; save(); renderHist(); renderExpInfo();
+  };
+  $("hist").onclick = e => { const k = e.target.dataset.k; if (k) { delete st.exp[k]; save(); renderHist(); loadExp(); } };
+  $("cal").onclick = e => { if (e.target.dataset.k) toggleHoliday(e.target.dataset.k); };
+  $("chips").onclick = e => { const k = e.target.dataset.k; if (k) toggleHoliday(k); };
+  $("holBtn").onclick = () => { const v = $("holIn").value; if (v) { toggleHoliday(v, true); $("holIn").value = ""; } };
+
+  renderAll(); loadExp();
+}
+
+(async function start() {
+  let data = null, fromLocal = false;
+  if (useCloud) { try { data = await cloudLoad(); } catch (e) {} }
+  if (!data) {            // в облаке пусто (или обычный браузер) — пробуем localStorage
+    try { data = JSON.parse(localStorage.getItem(LS) || "null"); fromLocal = !!data; } catch (e) {}
+  }
+  if (data) Object.assign(st, data);
+  boot();
+  setStat(useCloud ? "Хранилище: Telegram" : "Хранилище: браузер");
+  if (useCloud && fromLocal) flush();   // переносим старые данные из localStorage в облако
+})();
+</script>
+</body>
+</html>
